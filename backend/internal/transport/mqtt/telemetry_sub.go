@@ -1,7 +1,9 @@
 package mqtt
 
 import (
+	"backend/internal/domain"
 	"backend/internal/transport/sse"
+	"log"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
@@ -11,5 +13,15 @@ type MQTT struct {
 }
 
 func (m *MQTT) HandleMessage(_ mqtt.Client, msg mqtt.Message) {
-	m.StreamHub.Broadcast(string(msg.Payload()))
+	message := domain.Message{
+		BayID:  msg.Topic(),
+		Status: domain.BayStatus(msg.Payload()),
+	}
+
+	if err := message.Validate(); err != nil {
+		log.Println(err)
+		return
+	}
+
+	m.StreamHub.Broadcast(message)
 }

@@ -1,25 +1,26 @@
 package sse
 
 import (
+	"backend/internal/domain"
 	"log"
 	"sync"
 )
 
 type StreamHub struct {
 	mu               sync.RWMutex
-	clients          map[chan string]bool
-	newClient        chan chan string
-	disconnectClient chan chan string
-	events           chan string
+	clients          map[chan domain.Message]bool
+	newClient        chan chan domain.Message
+	disconnectClient chan chan domain.Message
+	events           chan domain.Message
 }
 
 func NewStreamHub() *StreamHub {
 	h := &StreamHub{
 		mu:               sync.RWMutex{},
-		clients:          make(map[chan string]bool),
-		newClient:        make(chan chan string),
-		disconnectClient: make(chan chan string),
-		events:           make(chan string),
+		clients:          make(map[chan domain.Message]bool),
+		newClient:        make(chan chan domain.Message),
+		disconnectClient: make(chan chan domain.Message),
+		events:           make(chan domain.Message),
 	}
 
 	log.Println("Streamhub created")
@@ -38,6 +39,7 @@ func (h *StreamHub) run() {
 		case client := <-h.disconnectClient:
 			h.mu.Lock()
 			delete(h.clients, client)
+			close(client)
 			log.Println(h.clients)
 			h.mu.Unlock()
 		case msg := <-h.events:
@@ -53,6 +55,6 @@ func (h *StreamHub) run() {
 	}
 }
 
-func (h *StreamHub) Broadcast(msg string) {
+func (h *StreamHub) Broadcast(msg domain.Message) {
 	h.events <- msg
 }

@@ -1,10 +1,31 @@
 package sse
 
 import (
+	"backend/internal/domain"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 )
+
+func writeMsg[T any](w http.ResponseWriter, rc *http.ResponseController, eventType string, msg T) {
+	data, err := json.Marshal(msg)
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	_, err = fmt.Fprintf(w, "event:%s\ndata:%s\n\n", eventType, data)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
+
+	if err = rc.Flush(); err != nil {
+		log.Fatal(err)
+		return
+	}
+}
 
 func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -16,10 +37,12 @@ func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 
 	log.Println("Client connected")
 
-	clientChan := make(chan string, 16)
+	clientChan := make(chan domain.Message, 16)
 	h.newClient <- clientChan
 
 	rc := http.NewResponseController(w)
+
+	writeMsg(w, rc, "snapshot", "test")
 
 	for {
 		select {
@@ -28,14 +51,7 @@ func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 			h.disconnectClient <- clientChan
 			return
 		case msg := <-clientChan:
-			log.Printf("Received message: %v", msg)
-			_, err := fmt.Fprintf(w, "event: message\ndata: %s\n\n", msg)
-			if err != nil {
-				return
-			}
-			if err := rc.Flush(); err != nil {
-				return
-			}
+			writeMsg(w, rc, "message", msg)
 		}
 	}
 }
