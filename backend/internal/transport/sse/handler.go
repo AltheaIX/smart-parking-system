@@ -4,10 +4,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"time"
 )
 
-func EventsHandler(w http.ResponseWriter, r *http.Request) {
+func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
@@ -15,19 +14,22 @@ func EventsHandler(w http.ResponseWriter, r *http.Request) {
 	// TODO: Adjust for prod
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
-	rc := http.NewResponseController(w)
+	log.Println("Client connected")
 
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
+	clientChan := make(chan string, 16)
+	h.newClient <- clientChan
+
+	rc := http.NewResponseController(w)
 
 	for {
 		select {
 		case <-r.Context().Done():
 			log.Println("Client disconnected")
+			h.disconnectClient <- clientChan
 			return
-
-		case t := <-ticker.C:
-			_, err := fmt.Fprintf(w, "event: message\ndata: Server time is %s\n\n", t.Format(time.RFC3339))
+		case msg := <-clientChan:
+			log.Printf("Received message: %v", msg)
+			_, err := fmt.Fprintf(w, "event: message\ndata: %s\n\n", msg)
 			if err != nil {
 				return
 			}

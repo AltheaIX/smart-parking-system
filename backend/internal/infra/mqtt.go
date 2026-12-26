@@ -7,9 +7,7 @@ import (
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
-func NewMqttClient() mqtt.Client {
-	broker := "tcp://localhost:1883"
-
+func NewMqttClient(broker string) mqtt.Client {
 	opts := mqtt.NewClientOptions().
 		AddBroker(broker).
 		SetClientID("go-client-01").

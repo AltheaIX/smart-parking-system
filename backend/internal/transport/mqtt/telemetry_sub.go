@@ -1,11 +1,15 @@
 package mqtt
 
 import (
-	"fmt"
+	"backend/internal/transport/sse"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
-func HandleMessage(client mqtt.Client, msg mqtt.Message) {
-	fmt.Printf("Received [%s]: %s\n", msg.Topic(), string(msg.Payload()))
+type MQTT struct {
+	StreamHub *sse.StreamHub
+}
+
+func (m *MQTT) HandleMessage(_ mqtt.Client, msg mqtt.Message) {
+	m.StreamHub.Broadcast(string(msg.Payload()))
 }

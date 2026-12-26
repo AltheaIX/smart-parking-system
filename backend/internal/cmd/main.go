@@ -4,18 +4,62 @@ import (
 	"backend/internal/infra"
 	"backend/internal/transport/mqtt"
 	"backend/internal/transport/sse"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+
+	"github.com/joho/godotenv"
 )
 
-const topic = "devices/+/telemetry"
+type Config struct {
+	MQTTBroker string
+	MQTTTopic  string
+	PGDSN      string
+	HTTPAddr   string
+}
+
+func envOrDefault(key string, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+func loadConfig() (Config, error) {
+	if _, err := os.Stat(".env"); err == nil {
+		_ = godotenv.Load()
+	}
+
+	cfg := Config{
+		MQTTBroker: os.Getenv("MQTT_BROKER"),
+		MQTTTopic:  os.Getenv("MQTT_TOPIC"),
+		PGDSN:      os.Getenv("PG_DSN"),
+		HTTPAddr:   envOrDefault("HTTP_ADDR", ":8080"),
+	}
+	if cfg.MQTTBroker == "" || cfg.PGDSN == "" {
+		return Config{}, fmt.Errorf("missing required env vars")
+	}
+	return cfg, nil
+}
 
 func main() {
-	mqttClient := infra.NewMqttClient()
+	cfg, err := loadConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	mqtt.Subscribe(mqttClient, topic, 1, mqtt.HandleMessage)
+	mqttClient := infra.NewMqttClient(cfg.MQTTBroker)
 
-	http.HandleFunc("/events", sse.EventsHandler)
+	hub := sse.NewStreamHub()
+
+	MQTT := &mqtt.MQTT{
+		StreamHub: hub,
+	}
+
+	mqtt.Subscribe(mqttClient, cfg.MQTTTopic, 1, MQTT.HandleMessage)
+
+	http.HandleFunc("/events", hub.EventsHandler)
 
 	server := &http.Server{
 		Addr:         ":8080",
