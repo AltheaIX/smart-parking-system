@@ -68,6 +68,13 @@ func (s *SnapshotService) Save(bayId string, status string) {
 	s.dirty = true
 }
 
+func (s *SnapshotService) Has(bayId string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, ok := s.cache[domain.BayID(bayId)]
+	return ok
+}
+
 func (s *SnapshotService) JSON() ([]byte, error) {
 	s.mu.RLock()
 	if !s.dirty && s.cache != nil {

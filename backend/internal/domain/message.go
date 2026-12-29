@@ -12,8 +12,9 @@ const (
 var ErrInvalidStatus = errors.New("invalid bay status")
 
 type Message struct {
-	BayID  string    `json:"bay_id"`
-	Status BayStatus `json:"status"`
+	EventType string    `json:"event_type"`
+	BayID     string    `json:"bay_id"`
+	Status    BayStatus `json:"status"`
 }
 
 func (s BayStatus) Validate() error {

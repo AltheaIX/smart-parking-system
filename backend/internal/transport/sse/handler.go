@@ -65,7 +65,7 @@ func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 			h.disconnectClient <- clientChan
 			return
 		case msg := <-clientChan:
-			writeMsg(w, rc, "message", msg)
+			writeMsg(w, rc, msg.EventType, msg)
 		}
 	}
 }
