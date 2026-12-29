@@ -1,11 +1,30 @@
 import { Moon, Sun, Radio } from 'lucide-react';
+import type { ConnectionStatus } from '../hooks/use_parking_sse';
 
 interface HeaderProps {
     darkMode: boolean;
+    connectionStatus: ConnectionStatus;
     onToggleTheme: () => void;
 }
 
-export function Header({ darkMode, onToggleTheme }: HeaderProps) {
+const STATUS_CONFIG: Record<ConnectionStatus, { label: string; className: string }> = {
+    connected: {
+        label: 'Live',
+        className: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400',
+    },
+    connecting: {
+        label: 'Connecting',
+        className: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
+    },
+    reconnecting: {
+        label: 'Reconnecting',
+        className: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400',
+    },
+};
+
+export function Header({ darkMode, connectionStatus, onToggleTheme }: HeaderProps) {
+    const badge = STATUS_CONFIG[connectionStatus];
+
     return (
         <header className="mb-10 flex items-center justify-between">
             <div>
@@ -13,9 +32,13 @@ export function Header({ darkMode, onToggleTheme }: HeaderProps) {
                     <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
                         Parking Monitor
                     </h1>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
-            <Radio className="h-3 w-3 animate-pulse" />
-            Live
+                    <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.className}`}
+                    >
+            <Radio
+                className={`h-3 w-3 ${connectionStatus !== 'connected' ? 'animate-pulse' : ''}`}
+            />
+                        {badge.label}
           </span>
                 </div>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
