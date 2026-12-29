@@ -9,10 +9,18 @@ import (
 )
 
 func writeMsg[T any](w http.ResponseWriter, rc *http.ResponseController, eventType string, msg T) {
-	data, err := json.Marshal(msg)
-	if err != nil {
-		log.Println(err)
-		return
+	var data []byte
+	var err error
+
+	// data from Snapshot cache already a JSON and message from MQTT needs to be marshaled
+	if _, ok := any(msg).([]byte); !ok {
+		data, err = json.Marshal(msg)
+		if err != nil {
+			log.Println(err)
+			return
+		}
+	} else {
+		data = any(msg).([]byte)
 	}
 
 	_, err = fmt.Fprintf(w, "event:%s\ndata:%s\n\n", eventType, data)
@@ -42,7 +50,13 @@ func (h *StreamHub) EventsHandler(w http.ResponseWriter, r *http.Request) {
 
 	rc := http.NewResponseController(w)
 
-	writeMsg(w, rc, "snapshot", "test")
+	snapshotJSON, err := h.snapshotSvc.JSON()
+	if err != nil {
+		log.Println(err)
+		return
+	}
+
+	writeMsg(w, rc, "snapshot", snapshotJSON)
 
 	for {
 		select {

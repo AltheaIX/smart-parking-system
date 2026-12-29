@@ -2,6 +2,8 @@ package main
 
 import (
 	"backend/internal/infra"
+	"backend/internal/repository"
+	"backend/internal/service"
 	"backend/internal/transport/mqtt"
 	"backend/internal/transport/sse"
 	"fmt"
@@ -50,11 +52,22 @@ func main() {
 	}
 
 	mqttClient := infra.NewMqttClient(cfg.MQTTBroker)
+	db := infra.NewPostgresConn(cfg.PGDSN)
 
-	hub := sse.NewStreamHub()
+	parkingBayRepo := repository.NewParkingBayRepository(db)
+
+	snapshotSvc := service.NewSnapshotService(parkingBayRepo)
+	err = snapshotSvc.Populate()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	hub := sse.NewStreamHub(snapshotSvc)
+	telemetrySvc := service.NewTelemetryService(parkingBayRepo, snapshotSvc, hub)
 
 	MQTT := &mqtt.MQTT{
-		StreamHub: hub,
+		StreamHub:        hub,
+		TelemetryService: telemetrySvc,
 	}
 
 	mqtt.Subscribe(mqttClient, cfg.MQTTTopic, 1, MQTT.HandleMessage)

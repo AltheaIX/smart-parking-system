@@ -2,11 +2,14 @@ package sse
 
 import (
 	"backend/internal/domain"
+	"backend/internal/service"
 	"log"
 	"sync"
 )
 
 type StreamHub struct {
+	snapshotSvc *service.SnapshotService
+
 	mu               sync.RWMutex
 	clients          map[chan domain.Message]bool
 	newClient        chan chan domain.Message
@@ -14,8 +17,9 @@ type StreamHub struct {
 	events           chan domain.Message
 }
 
-func NewStreamHub() *StreamHub {
+func NewStreamHub(snapshotSvc *service.SnapshotService) *StreamHub {
 	h := &StreamHub{
+		snapshotSvc:      snapshotSvc,
 		mu:               sync.RWMutex{},
 		clients:          make(map[chan domain.Message]bool),
 		newClient:        make(chan chan domain.Message),
@@ -34,7 +38,7 @@ func (h *StreamHub) run() {
 		case client := <-h.newClient:
 			h.mu.Lock()
 			h.clients[client] = true
-			log.Println(h.clients)
+			log.Println(len(h.clients), h.clients)
 			h.mu.Unlock()
 		case client := <-h.disconnectClient:
 			h.mu.Lock()

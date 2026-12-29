@@ -2,6 +2,7 @@ package mqtt
 
 import (
 	"backend/internal/domain"
+	"backend/internal/service"
 	"backend/internal/transport/sse"
 	"log"
 
@@ -9,7 +10,8 @@ import (
 )
 
 type MQTT struct {
-	StreamHub *sse.StreamHub
+	StreamHub        *sse.StreamHub
+	TelemetryService *service.TelemetryService
 }
 
 func (m *MQTT) HandleMessage(_ mqtt.Client, msg mqtt.Message) {
@@ -23,5 +25,8 @@ func (m *MQTT) HandleMessage(_ mqtt.Client, msg mqtt.Message) {
 		return
 	}
 
-	m.StreamHub.Broadcast(message)
+	if err := m.TelemetryService.Ingest(message); err != nil {
+		log.Println(err)
+		return
+	}
 }
