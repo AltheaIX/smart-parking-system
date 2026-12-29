@@ -75,6 +75,15 @@ func (t *TelemetryService) Ingest(msg domain.Message) error {
 	}
 
 	if inCache {
+		bayStatus, err := t.snapshotSvc.Compare(msg.BayID, msg.Status)
+		if err != nil {
+			return err
+		}
+
+		if bayStatus {
+			return nil
+		}
+
 		parkingBay, err = t.processInCache(&msg)
 		if err != nil {
 			return err

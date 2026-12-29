@@ -75,6 +75,18 @@ func (s *SnapshotService) Has(bayId string) bool {
 	return ok
 }
 
+func (s *SnapshotService) Compare(bayId string, compareStatus domain.BayStatus) (bool, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	bayStatus, ok := s.cache[domain.BayID(bayId)]
+	if !ok {
+		return false, fmt.Errorf("parking bay %s not found", bayId)
+	}
+
+	return bayStatus == compareStatus, nil
+}
+
 func (s *SnapshotService) JSON() ([]byte, error) {
 	s.mu.RLock()
 	if !s.dirty && s.cache != nil {
