@@ -142,3 +142,89 @@ func TestSnapshotService_ConcurrentSaveAndJSON(t *testing.T) {
 		t.Errorf("got %d bays, want %d", len(decoded), goroutines)
 	}
 }
+
+func TestSnapshotService_ConcurrentHasAndSave(t *testing.T) {
+	svc := NewSnapshotService(&stubParkingBayRepo{})
+	svc.Save("A1", "free")
+
+	const readers = 8
+	const writers = 4
+	const iterations = 200
+
+	var wg sync.WaitGroup
+
+	for r := range readers {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			key := fmt.Sprintf("A%d", id%4+1)
+			for range iterations {
+				_ = svc.Has(key)
+			}
+		}(r)
+	}
+
+	for w := range writers {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			key := fmt.Sprintf("A%d", id+1)
+			for i := range iterations {
+				status := "free"
+				if i%2 == 0 {
+					status = "occupied"
+				}
+				svc.Save(key, status)
+			}
+		}(w)
+	}
+
+	wg.Wait()
+}
+
+func TestSnapshotService_ConcurrentCompareAndSave(t *testing.T) {
+	svc := NewSnapshotService(&stubParkingBayRepo{})
+	svc.Save("A1", "free")
+
+	const readers = 8
+	const writers = 4
+	const iterations = 200
+
+	var wg sync.WaitGroup
+
+	for r := range readers {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			// Include "A9" to exercise the missing-key error path alongside existing bays.
+			key := "A9"
+			if id%4 != 0 {
+				key = fmt.Sprintf("A%d", id%4+1)
+			}
+			for i := range iterations {
+				target := domain.BayStatus("free")
+				if i%2 == 0 {
+					target = domain.BayStatus("occupied")
+				}
+				_, _ = svc.Compare(key, target)
+			}
+		}(r)
+	}
+
+	for w := range writers {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			key := fmt.Sprintf("A%d", id+1)
+			for i := range iterations {
+				status := "free"
+				if i%2 == 0 {
+					status = "occupied"
+				}
+				svc.Save(key, status)
+			}
+		}(w)
+	}
+
+	wg.Wait()
+}
